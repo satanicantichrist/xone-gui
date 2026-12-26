@@ -14,13 +14,13 @@ from PySide6.QtWidgets import (
 LEDS_DIR = Path("/sys/class/leds")
 
 LED_MODES = {
-    "Vypnuto": 0,
-    "Svítí": 1,
-    "Blikání rychlé": 2,
-    "Blikání normální": 3,
-    "Blikání pomalé": 4,
-    "Pulzování pomalé": 8,
-    "Pulzování rychlé": 9,
+    "Off": 0,
+    "On": 1,
+    "Blink Fast": 2,
+    "Blink Normal": 3,
+    "Blink Slow": 4,
+    "Pulse Slow": 8,
+    "Pulse Fast": 9,
 }
 
 def read_int(path: Path) -> int | None:
@@ -34,7 +34,7 @@ def write_int(path: Path, value: int) -> None:
     try:
         path.write_text(str(value))
     except OSError as e:
-        print(f"Zápis do {path} selhal (hodnota {value!r}): {e}")
+        print(f"Write to {path} failed (value {value!r}): {e}")
 
 
 def find_led() -> Path | None:
@@ -46,13 +46,13 @@ class LedWindow(QWidget):
     def __init__(self, led: Path | None):
         super().__init__()
         self.led = led
-        self.setWindowTitle("Controller LED Driver")
+        self.setWindowTitle("Controllers LED Driver")
         self.setMinimumWidth(500)
 
         layout = QVBoxLayout(self)
 
         if led is None:
-            layout.addWidget(QLabel("Nebyl nalezen žádný ovladač (gip*)."))
+            layout.addWidget(QLabel("No LED driver found (gip*)."))
             return
 
         self.max_brightness = read_int(led / "max_brightness") or 1
@@ -77,9 +77,9 @@ class LedWindow(QWidget):
         self.mode_select.currentIndexChanged.connect(self.on_mode_changed)
         self.slider.valueChanged.connect(self.on_brightness_changed)
 
-        layout.addWidget(QLabel("Režim LED"))
+        layout.addWidget(QLabel("LED Mode"))
         layout.addWidget(self.mode_select)
-        layout.addWidget(QLabel("Jas Xbox tlačítka"))
+        layout.addWidget(QLabel("Xbox Button Brightness"))
         layout.addWidget(self.slider)
         layout.addWidget(self.value_label)
 

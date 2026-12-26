@@ -1,0 +1,1 @@
+ACTION=="add", SUBSYSTEM=="leds", KERNEL=="gip*", RUN+="/bin/sh -c 'chgrp xone-led /sys%p/brightness /sys%p/mode; chmod g+w /sys%p/brightness /sys%p/mode'"
