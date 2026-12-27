@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
     QSlider,
     QVBoxLayout,
     QWidget,
+    QFileDialog,
 )
 
 LEDS_DIR = Path("/sys/class/leds")
@@ -37,27 +38,30 @@ def write_int(path: Path, value: int) -> None:
         print(f"Write to {path} failed (value {value!r}): {e}")
 
 
-def find_led() -> Path | None:
+def find_leds() -> list[Path]:
     leds = sorted(LEDS_DIR.glob("gip*"))
-    return leds[0] if leds else None
+    return leds
 
 
 class LedWindow(QWidget):
-    def __init__(self, led: Path | None):
+    def __init__(self, leds: list[Path]):
         super().__init__()
-        self.led = led
+        self.leds = leds
         self.setWindowTitle("Controllers LED Driver")
         self.setMinimumWidth(500)
 
         layout = QVBoxLayout(self)
 
-        if led is None:
-            layout.addWidget(QLabel("No LED driver found (gip*)."))
+        if not leds:
+            layout.addWidget(QLabel("No LED drivers found (gip*)."))
             return
 
-        self.max_brightness = read_int(led / "max_brightness") or 1
-        brightness = read_int(led / "brightness") or 0
-        mode = read_int(led / "mode")
+        self.led_index = 0
+        self.led = leds[self.led_index]
+
+        self.max_brightness = read_int(self.led / "max_brightness") or 1
+        brightness = read_int(self.led / "brightness") or 0
+        mode = read_int(self.led / "mode")
 
         self.mode_select = QComboBox()
         for name, value in LED_MODES.items():
@@ -83,6 +87,14 @@ class LedWindow(QWidget):
         layout.addWidget(self.slider)
         layout.addWidget(self.value_label)
 
+        if len(leds) > 1:
+            self.led_select = QComboBox()
+            for led in leds:
+                self.led_select.addItem(led.stem)
+            self.led_select.currentIndexChanged.connect(self.on_led_changed)
+            layout.addWidget(QLabel("Select LED Controller:"))
+            layout.addWidget(self.led_select)
+
     def update_label(self, value: int) -> None:
         self.value_label.setText(f"{value}/{self.max_brightness}")
 
@@ -96,10 +108,31 @@ class LedWindow(QWidget):
         if self.led is not None:
             write_int(self.led / "brightness", value)
 
+    def on_led_changed(self, index: int) -> None:
+        self.led_index = index
+        self.led = self.leds[index]
+        self.max_brightness = read_int(self.led / "max_brightness") or 1
+        brightness = read_int(self.led / "brightness") or 0
+        mode = read_int(self.led / "mode")
+
+        self.mode_select.clear()
+        for name, value in LED_MODES.items():
+            self.mode_select.addItem(name, value)
+        if mode is not None:
+            index = self.mode_select.findData(mode)
+            if index >= 0:
+                self.mode_select.setCurrentIndex(index)
+
+        self.slider.setRange(0, self.max_brightness)
+        self.slider.setValue(brightness)
+
+        self.update_label(brightness)
+
 
 def main() -> None:
     app = QApplication(sys.argv)
-    win = LedWindow(find_led())
+    leds = find_leds()
+    win = LedWindow(leds)
     win.show()
     sys.exit(app.exec())
 
